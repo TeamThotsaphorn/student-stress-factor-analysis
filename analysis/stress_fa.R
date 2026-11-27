@@ -4,28 +4,71 @@
 # Data: Hussen, F. M., Ibrahim, H. M., & Nafea, A. A. (2026). Student Psychological Stress
 #       Survey Dataset (University of Anbar, Iraq) (Version 2). Mendeley Data.
 #       https://doi.org/10.17632/428whwsk6c.2  (CC BY 4.0) | n = 610, 15 items
-# Step 1: run notebooks/01_data_preparation.ipynb (creates data/processed/stress_clean.csv)
-# Step 2: run from the repository root:  source("analysis/stress_fa.R")
+# Run from the repository root:  source("analysis/stress_fa.R")
 # =============================================================================
 
 # การวิเคราะห์ปัจจัยความเครียดทางจิตใจในนักศึกษามหาวิทยาลัย
-# ข้อมูล: data/processed/stress_clean.csv (สร้างจาก notebooks/01_data_preparation.ipynb) | n = 610, 15 ข้อ, 1-5
+# ข้อมูล: Raw_dataset.xlsx (ใช้เป็นหลัก) + Encoded_dataset.xlsx (ใช้ตรวจผลการแปลง) | n = 610, 15 ข้อ, 1-5
 # ไฟล์ข้อมูลอยู่ในโฟลเดอร์ data/ ให้รันสคริปต์จากโฟลเดอร์หลักของโปรเจกต์
 # ขั้นตอนและคำสั่งตามเอกสารบทที่ 6 การวิเคราะห์ปัจจัย
-# install.packages(c("psych", "Hmisc", "GGally", "REdaS", "ggplot2"))
+# install.packages(c("readxl", "psych", "Hmisc", "GGally", "REdaS", "ggplot2"))
 
+library(readxl)
 library(psych)
 
-# ---- 4.1 อ่านข้อมูลที่เตรียมแล้ว ----
-# การเตรียมข้อมูลทำใน notebooks/01_data_preparation.ipynb (Python)
-# แปลงคำตอบเป็น 1-5 ตรวจกับไฟล์ Encoded (ตรงกัน 9,150 ช่อง) และเพิ่มคอลัมน์ id แล้ว
-df <- read.csv("data/processed/stress_clean.csv")
-dim(df)                                   # 610 x 20
-stopifnot(nrow(df) == 610, !anyNA(df))    # หยุดถ้าข้อมูลไม่ครบ (ให้รัน notebook ก่อน)
+# ---- 4.1 เตรียมข้อมูล: รวมเป็นตารางเดียวก่อนวิเคราะห์ ----
+# 1) อ่านไฟล์ดิบ: ข้อมูลส่วนตัว 4 คอลัมน์ + คำตอบแบบข้อความ 15 ข้อ
+raw <- data.frame(read_excel("data/Raw_dataset.xlsx"))
+dim(raw)              # 610 x 19
+sum(is.na(raw))       # 0 = ไม่มีค่าว่าง
+names(raw)[1:4]       # ชื่อคอลัมน์เดิม ("Gender " มีช่องว่างต่อท้าย) จึงตั้งชื่อใหม่ในขั้นที่ 4
+
+# 2) แปลงคำตอบข้อความเป็นตัวเลข 1-5
+table(unlist(lapply(raw[, 5:19], trimws)))   # ดูคำตอบทุกแบบก่อนแปลง: มี 5 แบบพอดี
+levels_txt <- c("Never", "Rarely", "Sometimes", "Often", "Always")   # = 1, 2, 3, 4, 5
+items <- sapply(raw[, 5:19], function(x) match(trimws(x), levels_txt))
+colnames(items) <- paste0("Q", 1:15)
+sum(is.na(items))     # 0 = แปลงได้ครบทุกช่อง (ไม่มีคำตอบนอกเหนือ 5 ระดับ)
+range(items)          # 1 ถึง 5
+
+# 3) ตรวจผลการแปลงกับไฟล์ Encoded ของผู้จัดทำข้อมูล
+encoded <- data.frame(read_excel("data/Encoded_dataset.xlsx"))
+sum(items != as.matrix(encoded))                 # 0 = ตรงกันครบ 9,150 ช่อง (610 x 15)
+stopifnot(all(items == as.matrix(encoded)))      # หยุดสคริปต์ทันทีถ้ามีช่องไม่ตรง
+
+# 4) รวมเป็นตารางเดียว: 1 แถว = นักศึกษา 1 คน พร้อมรหัส id
+df <- data.frame(id      = seq_len(nrow(raw)),
+                 gender  = trimws(raw[, 1]), age   = raw[, 2],
+                 marital = trimws(raw[, 3]), stage = trimws(raw[, 4]),
+                 items)
+str(df)
 head(df)
 
+# 5) แถวซ้ำ
+Q <- paste0("Q", 1:15)
+dup <- duplicated(df[, Q]) | duplicated(df[, Q], fromLast = TRUE)
+df[dup, ]                    # 3 คน (id 50, 305, 598) ตอบ 15 ข้อเหมือนกัน
+sum(duplicated(df[, -1]))    # 0 = เมื่อรวมข้อมูลส่วนตัวแล้วไม่ซ้ำ จึงเป็นคนละคน เก็บไว้ทั้งหมด
+
+# 6) การตอบค่าเดียวกันทุกข้อ (straight-lining)
+straight <- apply(df[, Q], 1, function(r) length(unique(r)) == 1)
+sum(straight)                # 5 คน (0.8%)
+df[straight, c("id", "gender", "age", "stage", "Q1")]
+# เก็บไว้: จำนวนน้อยมาก และไม่มีหลักฐานว่าตอบไม่ตั้งใจ (คนที่เครียดมากจริงอาจตอบ "เป็นประจำ" ทุกข้อ)
+# บันทึกเป็นข้อจำกัดของข้อมูล
+
+# 7) ขนาดกลุ่มที่ใช้เปรียบเทียบ
+table(df$gender)      # Female 368, Male 242
+table(df$marital)     # Single 547, Married 63
+table(df$stage)       # Stage 1-4 = 603 คน, ป.โท 6, ป.เอก 1
+summary(df$age)
+
+# 8) บันทึกข้อมูลที่เตรียมแล้ว
+dir.create("data/processed", recursive = TRUE, showWarnings = FALSE)
+write.csv(df, "data/processed/stress_clean.csv", row.names = FALSE)
+
 # ข้อคำถาม 15 ข้อสำหรับวิเคราะห์ปัจจัย (ดึงจากตารางเดียวกัน)
-stress <- df[, paste0("Q", 1:15)]
+stress <- df[, Q]
 
 # ---- 4.2 สถิติพรรณนา ----
 describe(stress)[, c("n", "median", "skew", "kurtosis")]

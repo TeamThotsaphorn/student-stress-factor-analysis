@@ -36,14 +36,14 @@ The data is the [**Student Psychological Stress Survey Dataset (University of An
 | `data/Raw_dataset.xlsx` | Demographics plus text responses (main source) |
 | `data/Encoded_dataset.xlsx` | 610 × 15 numeric responses (1–5), used to check the recoding |
 | `data/Student_Stress_Questionnaire.docx` | Questionnaire wording |
-| `data/processed/stress_clean.csv` | Prepared table: id, demographics, Q1–Q15 (created by the notebook) |
+| `data/processed/stress_clean.csv` | Prepared table: id, demographics, Q1–Q15 (created by the script) |
 | `data/processed/stress_with_scores.csv` | Prepared table plus the 4 factor scores (created by the script) |
 
 ### Data preparation
 
-Data preparation is done in a separate notebook, **[`notebooks/01_data_preparation.ipynb`](notebooks/01_data_preparation.ipynb)** (Python, pandas). GitHub shows every step with its output, so you can follow it without running anything.
+Data preparation is section 4.1 of **[`analysis/stress_fa.R`](analysis/stress_fa.R)**, so the whole project runs in R from one script.
 
-All the information comes from **one file, `Raw_dataset.xlsx`**: four demographic columns plus the 15 answers stored as text. The notebook builds a single tidy table from it *before* any analysis. The authors' `Encoded_dataset.xlsx` is used only to check the recoding.
+All the information comes from **one file, `Raw_dataset.xlsx`**: four demographic columns plus the 15 answers stored as text. The script builds a single tidy table from it *before* any analysis. The authors' `Encoded_dataset.xlsx` is used only to check the recoding.
 
 | Step | What happens | Result |
 |---|---|---|
@@ -55,9 +55,9 @@ All the information comes from **one file, `Raw_dataset.xlsx`**: four demographi
 | 6 | Check duplicates | 3 students gave identical answers, but their demographics differ, so they are different people |
 | 7 | Check straight-lining (the same answer on all 15 items) | 5 students (0.8%). Kept: too few to affect results, and no evidence of careless answering. Noted as a limitation |
 | 8 | Check group sizes | Female 368 / Male 242; Single 547 / Married 63; years 1–4 = 603 (6 master's and 1 PhD student excluded only from the year comparison) |
-| 9 | Save and re-read to verify | `data/processed/stress_clean.csv`: 610 rows × 20 columns |
+| 9 | Save the prepared data | `data/processed/stress_clean.csv`: 610 rows × 20 columns |
 
-The R script reads `stress_clean.csv`, runs the factor analysis on the Q1–Q15 columns, and adds the four factor scores to the same table as new columns (`stress_with_scores.csv`). Each student's scores therefore stay on their own row.
+The script then runs the factor analysis on the Q1–Q15 columns of this table, and adds the four factor scores to the same table as new columns (`stress_with_scores.csv`). Each student's scores therefore stay on their own row.
 
 Example: the first student
 
@@ -89,19 +89,11 @@ Example: the first student
 
 ## How to run
 
-**1. Data preparation (Python)**
-
-```bash
-pip install pandas openpyxl jupyter
-cd notebooks
-jupyter notebook 01_data_preparation.ipynb   # run all cells
-```
-
-**2. Analysis and figures (R)**, from the repository root
+From the repository root:
 
 ```r
-install.packages(c("psych", "Hmisc", "GGally", "REdaS", "ggplot2"))
-source("analysis/stress_fa.R")
+install.packages(c("readxl", "psych", "Hmisc", "GGally", "REdaS", "ggplot2"))
+source("analysis/stress_fa.R")   # data preparation, analysis, and figures
 ```
 
 ---
@@ -109,12 +101,10 @@ source("analysis/stress_fa.R")
 ## Repository structure
 
 ```
-├── notebooks/01_data_preparation.ipynb   # data preparation (Python)
-├── analysis/stress_fa.R      # factor analysis, group tests, figures (R)
+├── analysis/stress_fa.R      # data preparation, factor analysis, group tests, figures (R)
 ├── data/                     # original dataset + questionnaire (CC BY 4.0)
-│   └── processed/            # prepared data (created by the notebook and script)
-├── figures/                  # charts used in this README
-└── slides/presentation.pdf   # class presentation (Thai)
+│   └── processed/            # prepared data (created by the script)
+└── figures/                  # charts used in this README
 ```
 
 ## Limitations
